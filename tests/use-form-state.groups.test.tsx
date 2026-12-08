@@ -87,6 +87,23 @@ describe('form state groups', () => {
     }
   });
 
+  it('reuses a group bundle until the form state changes', () => {
+    const { result } = renderHook(() => useFormState(groupSchema));
+    const contact = result.current.formState.getGroup('contact-info');
+
+    expect(result.current.formState.getGroup('contact-info')).toBe(contact);
+    expect(result.current.formState.getGroup('demographics')).not.toBe(contact);
+
+    act(() => {
+      result.current.formActions.change('email', 'user@example.com');
+    });
+
+    const changed = result.current.formState.getGroup('contact-info');
+
+    expect(changed).not.toBe(contact);
+    expect(changed.data.email).toBe('user@example.com');
+  });
+
   it('narrows ranges to the requesting group only', () => {
     const { result } = renderHook(() => useFormState(groupSchema));
     const demographics = result.current.formState.getGroup('demographics');

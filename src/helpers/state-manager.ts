@@ -453,8 +453,17 @@ export const createGroupBundle = <T extends z.ZodMiniObject>(
   type Bundle<G extends GroupNames<GroupSchemaShape<T>>> = Group<T, G>;
   type State = FormMutableState<z.infer<T>>;
 
+  // The slices are fixed for this getter, so each group's bundle is built once and then reused.
+  const bundles = new Map<string, unknown>();
+
   return <G extends GroupNames<GroupSchemaShape<T>>>(name: G): Bundle<G> => {
     type K = KeysInGroup<GroupSchemaShape<T>, G> & keyof z.infer<T>;
+
+    const cached = bundles.get(name);
+
+    if (cached) {
+      return cached as Bundle<G>;
+    }
 
     const keys = new Set(groupFieldNames(groups, name));
 
@@ -467,7 +476,7 @@ export const createGroupBundle = <T extends z.ZodMiniObject>(
     const patterns = pickByKeys(slices.patterns, keys, false);
     const descriptions = pickByKeys(slices.descriptions, keys, false);
 
-    return freezeObject({
+    const bundle = freezeObject({
       data: data as Pick<State['data'], K>,
       errors: {
         ...(errors as Pick<State['errors'], K & string>),
@@ -501,6 +510,10 @@ export const createGroupBundle = <T extends z.ZodMiniObject>(
       touchedGroup: Object.values(touched).some(Boolean),
       validGroup: truthyKeys(errors).length === 0,
     });
+
+    bundles.set(name, bundle);
+
+    return bundle;
   };
 };
 
@@ -524,19 +537,22 @@ export const touchErroredFields = <T extends Record<string, unknown>, K extends 
   errors: Record<string, string | undefined>,
   data: T
 ): Record<K, boolean> => {
-  const next = { ...touched } as Record<string, boolean>;
+  const prevTouched = touched as Record<string, boolean>;
+  let next: Record<string, boolean> | null = null;
 
   for (const key of Object.keys(errors)) {
     const topSegment = key.split('.', 1)[0];
 
-    if (!topSegment || !(topSegment in data)) {
+    if (!topSegment || !(topSegment in data) || prevTouched[key] === true) {
       continue;
     }
 
+    next ??= { ...prevTouched };
     next[key] = true;
   }
 
-  return next as Record<K, boolean>;
+  // Keeps the previous object when no field became touched.
+  return (next ?? touched) as Record<K, boolean>;
 };
 
 export const mergeAsyncErrors = <T extends Record<string, string | undefined>>(
@@ -568,11 +584,28 @@ export const mergeAsyncErrors = <T extends Record<string, string | undefined>>(
   return result as T;
 };
 
+// Keeps `prevErrors` when the composed errors are the same, so error-dependent memos stay stable.
 export const composeErrors = <T extends Record<string, string | undefined>>(
   parseErrors: T,
   asyncErrors: T,
-  manualErrors: Record<string, string>
-): T => ({ ...parseErrors, ...asyncErrors, ...manualErrors });
+  manualErrors: Record<string, string>,
+  prevErrors: T
+): T => {
+  const next: T = { ...parseErrors, ...asyncErrors, ...manualErrors };
+  const nextKeys = Object.keys(next);
+
+  if (nextKeys.length !== Object.keys(prevErrors).length) {
+    return next;
+  }
+
+  for (const key of nextKeys) {
+    if (!Object.hasOwn(prevErrors, key) || prevErrors[key] !== next[key]) {
+      return next;
+    }
+  }
+
+  return prevErrors;
+};
 
 export const pruneAsyncErrors = <T extends Record<string, string | undefined>>(
   prevAsyncErrors: T,

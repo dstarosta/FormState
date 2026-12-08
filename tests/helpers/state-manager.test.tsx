@@ -3,11 +3,13 @@ import type { DeepPartial, FormMutableState, Immutable } from '../../src/types/f
 import { z } from '../../src';
 import {
   cleanEmpty,
+  composeErrors,
   createState,
   diffedState,
   getState,
   parseStateAsync,
   safeSyncParse,
+  touchErroredFields,
   updateState,
 } from '../../src/helpers/state-manager';
 import { getSchemaType } from '../../src/helpers/schema-visitor';
@@ -321,5 +323,64 @@ describe('safeSyncParse', () => {
     } as DeepPartial<z.ZodMiniType>;
 
     expect(() => safeSyncParse(explosiveSchema as z.ZodMiniType, {})).toThrow(RangeError);
+  });
+});
+
+describe('composeErrors', () => {
+  type Errors = Record<string, string | undefined>;
+
+  it('merges the error sources with manual errors taking precedence', () => {
+    const parseErrors: Errors = { a: 'parse', b: 'parse' };
+    const asyncErrors: Errors = { b: 'async' };
+
+    expect(composeErrors(parseErrors, asyncErrors, { a: 'manual' }, {})).toStrictEqual({
+      a: 'manual',
+      b: 'async',
+    });
+  });
+
+  it('keeps the previous errors when the composed errors are the same', () => {
+    const prevErrors: Errors = { a: 'parse', b: 'manual' };
+    const emptyErrors: Errors = {};
+
+    expect(composeErrors<Errors>({ a: 'parse' }, {}, { b: 'manual' }, prevErrors)).toBe(prevErrors);
+    expect(composeErrors<Errors>({}, {}, {}, emptyErrors)).toBe(emptyErrors);
+  });
+
+  it('returns new errors when a key or a message differs', () => {
+    const prevErrors: Errors = { a: 'parse' };
+
+    expect(composeErrors<Errors>({ a: 'changed' }, {}, {}, prevErrors)).toStrictEqual({
+      a: 'changed',
+    });
+    expect(composeErrors<Errors>({ b: 'parse' }, {}, {}, prevErrors)).toStrictEqual({
+      b: 'parse',
+    });
+    expect(composeErrors<Errors>({ a: 'parse' }, { b: 'async' }, {}, prevErrors)).toStrictEqual({
+      a: 'parse',
+      b: 'async',
+    });
+  });
+});
+
+describe('touchErroredFields', () => {
+  const data = { email: '', address: { city: '' } };
+
+  it('touches the errored fields that exist in the data', () => {
+    expect(
+      touchErroredFields(
+        { email: false },
+        { email: 'Required', 'address.city': 'Required', '': 'Form error', missing: 'Error' },
+        data
+      )
+    ).toStrictEqual({ email: true, 'address.city': true });
+  });
+
+  it('keeps the previous object when no field becomes touched', () => {
+    const touched = { email: true };
+
+    expect(touchErroredFields(touched, { email: 'Required', '': 'Form error' }, data)).toBe(
+      touched
+    );
   });
 });

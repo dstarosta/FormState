@@ -3,7 +3,18 @@
 // Object pairs currently being compared; a pair seen again is part of a cycle and assumed equal.
 type Visited = WeakMap<object, WeakSet<object>>;
 
-export const deepEqual = (a: unknown, b: unknown): boolean => equal(a, b, new WeakMap());
+export const deepEqual = (a: unknown, b: unknown): boolean => {
+  if (a === b || (a !== a && b !== b)) {
+    return true;
+  }
+
+  // Only objects can be equal without being identical, so the cycle tracker is created for them alone.
+  if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') {
+    return false;
+  }
+
+  return equal(a, b, new WeakMap());
+};
 
 const equal = (a: unknown, b: unknown, visited: Visited): boolean => {
   if (a === b || (a !== a && b !== b)) {

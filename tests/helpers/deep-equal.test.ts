@@ -16,6 +16,8 @@ describe('deepEqual', () => {
 
     it('treats NaN as equal to NaN', () => {
       expect(deepEqual(NaN, NaN)).toBe(true);
+      expect(deepEqual([NaN], [NaN])).toBe(true);
+      expect(deepEqual({ a: NaN }, { a: NaN })).toBe(true);
     });
 
     it('treats +0 and -0 as equal', () => {
@@ -298,6 +300,8 @@ describe('deepEqual', () => {
     it('treats primitives as unequal to objects', () => {
       expect(deepEqual(1, {})).toBe(false);
       expect(deepEqual('a', {})).toBe(false);
+      expect(deepEqual({}, 1)).toBe(false);
+      expect(deepEqual([], 'a')).toBe(false);
     });
   });
 

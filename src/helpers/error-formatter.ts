@@ -1,7 +1,5 @@
 import * as z from 'zod/mini';
 
-import { deepEqual } from './deep-equal';
-
 // Private functions
 
 const isGenericMessage = (message: string) => message === 'Invalid input';
@@ -17,10 +15,11 @@ export const isSchemaValid = (
     return null;
   }
 
-  const manualEntries = Object.entries(manualErrors);
-  const errorEntries = Object.entries(errors);
+  const isManualError = (key: string) =>
+    Object.hasOwn(manualErrors, key) && manualErrors[key] === errors[key];
 
-  return errorEntries.every((error) => manualEntries.some((manual) => deepEqual(manual, error)));
+  // Valid when every error is a manual one, i.e. the schema itself reports nothing.
+  return Object.keys(errors).every(isManualError);
 };
 
 export const normalizeManualError = (error: string | null | undefined): string | null =>

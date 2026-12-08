@@ -50,6 +50,16 @@ export function useFormStateReducer<T extends z.ZodMiniObject>(
     (prevState: FormMutableState<State>, action: FormAction<State>) => {
       const prevManualErrors = prevState.manualErrors;
 
+      // Async results depend on `prevState`, so they are reused within this action only.
+      let asyncParse: {
+        data: State;
+        parsed: {
+          parsedData: State;
+          errors: Record<keyof State | '', string | undefined>;
+          asyncPending: boolean;
+        };
+      } | null = null;
+
       const parseAndCache = (data: State) => {
         const cached = validationCacheRef.current;
 
@@ -65,6 +75,10 @@ export function useFormStateReducer<T extends z.ZodMiniObject>(
           };
         }
 
+        if (asyncParse && (asyncParse.data === data || asyncParse.parsed.parsedData === data)) {
+          return asyncParse.parsed;
+        }
+
         const { result, asyncPending } = safeSyncParse(schema, data);
 
         if (asyncPending) {
@@ -76,11 +90,15 @@ export function useFormStateReducer<T extends z.ZodMiniObject>(
             ? difference(prevState.errors, prevManualErrors)
             : ({} as Record<keyof State | '', string | undefined>);
 
-          return {
+          const parsed = {
             parsedData: coercedData,
             errors: fallbackErrors,
             asyncPending: activePaths.length > 0,
           };
+
+          asyncParse = { data, parsed };
+
+          return parsed;
         }
 
         const safeData = result as {
@@ -114,7 +132,7 @@ export function useFormStateReducer<T extends z.ZodMiniObject>(
         data: State,
         asyncErrors: Record<keyof State | '', string | undefined>,
         manualErrors: Record<string, string>
-      ) => composeErrors(parseAndCache(data).errors, asyncErrors, manualErrors);
+      ) => composeErrors(parseAndCache(data).errors, asyncErrors, manualErrors, prevState.errors);
 
       const composeWithFreshErrors = (
         data: State,
@@ -123,7 +141,7 @@ export function useFormStateReducer<T extends z.ZodMiniObject>(
         freshErrors: Record<keyof State | '', string | undefined>
       ) => {
         validationCacheRef.current = { schema, data, parsedData: data, errors: freshErrors };
-        return composeErrors(freshErrors, asyncErrors, manualErrors);
+        return composeErrors(freshErrors, asyncErrors, manualErrors, prevState.errors);
       };
 
       switch (action.type) {
@@ -281,6 +299,15 @@ export function useFormStateReducer<T extends z.ZodMiniObject>(
                 (result as { error?: Parameters<typeof formatErrors<State>>[0] }).error,
                 errorMessageSeparator
               );
+
+          if (!asyncPending) {
+            validationCacheRef.current = {
+              schema,
+              data: replacedData,
+              parsedData: coercedData,
+              errors: initialErrors,
+            };
+          }
 
           const asyncErrors = {} as Record<keyof State | '', string | undefined>;
 
@@ -509,6 +536,10 @@ export function useFormStateReducer<T extends z.ZodMiniObject>(
         }
         // form validate event
         case 'validate': {
+          if (action.parsed?.data === prevState.data) {
+            validationCacheRef.current = action.parsed;
+          }
+
           const { asyncPending } = parseAndCache(prevState.data);
           const mergedErrors = composeForData(
             prevState.data,

@@ -219,7 +219,16 @@ export type FormAction<T extends object> =
       type: 'clearManualErrors';
       options: { predicate?: ((key: string) => boolean) | undefined; validate: boolean };
     }
-  | { type: 'validate' }
+  | {
+      type: 'validate';
+      /** A sync parse the caller already ran; reused while `data` is still the form data. */
+      parsed?: {
+        schema: z.ZodMiniType;
+        data: T;
+        parsedData: T;
+        errors: Record<keyof T | '', string | undefined>;
+      };
+    }
   | {
       type: 'asyncErrors';
       requestId: number;

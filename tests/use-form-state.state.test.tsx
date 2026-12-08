@@ -808,6 +808,61 @@ describe('state and status tests', () => {
     safeParse.mockRestore();
   });
 
+  it('should parse the schema once when replacing the data', () => {
+    const replaceSchema = z.object({ name: z.formString({ required: true }) });
+    const safeParse = vi.spyOn(replaceSchema, 'safeParse');
+
+    const { result } = renderHook(() => useFormState(replaceSchema));
+    const callsBefore = safeParse.mock.calls.length;
+
+    act(() => {
+      result.current.formActions.replace({ name: '' }, { validate: true });
+    });
+
+    expect(safeParse.mock.calls).toHaveLength(callsBefore + 1);
+    expect(result.current.formState.errors.name).toBeDefined();
+
+    safeParse.mockRestore();
+  });
+
+  it('should parse the schema once when validating an invalid form for submit', () => {
+    const submitSchema = z.object({ name: z.formString({ required: true }) });
+    const safeParse = vi.spyOn(submitSchema, 'safeParse');
+
+    const { result } = renderHook(() => useFormState(submitSchema));
+    const callsBefore = safeParse.mock.calls.length;
+
+    act(() => {
+      result.current.formActions.validate({ submit: true });
+    });
+
+    expect(safeParse.mock.calls).toHaveLength(callsBefore + 1);
+    expect(result.current.formState.errors.name).toBeDefined();
+    expect(result.current.formState.touched.name).toBe(true);
+
+    safeParse.mockRestore();
+  });
+
+  it('should keep the errors and touched objects when revalidating gives the same result', () => {
+    const revalidateSchema = z.object({ name: z.formString({ required: true }) });
+    const { result } = renderHook(() => useFormState(revalidateSchema));
+
+    act(() => {
+      result.current.formActions.validate();
+    });
+
+    const { errors, touched } = result.current.formState;
+    const { formStatus } = result.current;
+
+    act(() => {
+      result.current.formActions.validate();
+    });
+
+    expect(result.current.formState.errors).toBe(errors);
+    expect(result.current.formState.touched).toBe(touched);
+    expect(result.current.formStatus).toBe(formStatus);
+  });
+
   it('should update non-dirty fields from an inline initialData whose content changes', () => {
     const inlineSchema = z.object({ name: z.formString(), city: z.formString() });
     let city = 'Paris';

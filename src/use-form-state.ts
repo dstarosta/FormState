@@ -737,13 +737,23 @@ export function useFormState<T extends z.ZodMiniObject>(
       }
 
       if (validationOptions?.submit) {
-        const safeData = schema.safeParse(formStateRef.current.data);
+        const currentData = formStateRef.current.data;
+        const safeData = schema.safeParse(currentData);
         const errors = formatErrors<State>(safeData.error, errorMessageSeparator);
         const submittedErrors = { ...errors, ...formStateRef.current.manualErrors };
         const hasErrors = Object.keys(submittedErrors).length > 0;
 
         if (hasErrors) {
-          dispatch({ type: 'validate' });
+          // The reducer reuses this parse instead of running the schema again.
+          dispatch({
+            type: 'validate',
+            parsed: {
+              schema,
+              data: currentData,
+              parsedData: safeData.data ?? currentData,
+              errors,
+            },
+          });
         } else {
           lastSubmittedFormData.current = undefined;
 
