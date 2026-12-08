@@ -487,7 +487,7 @@ describe('form schema', () => {
       status: z.advanced.union([
         z.advanced.literal('active'),
         z.advanced.literal('inactive', {
-          message: 'Only "active" and "inactive" are allowed.',
+          error: 'Only "active" and "inactive" are allowed.',
         }),
       ]),
     });

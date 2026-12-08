@@ -15,7 +15,6 @@ export function generateUniqueId() {
   }
 
   if (typeof cryptoObj?.getRandomValues !== 'function') {
-    // eslint-disable-next-line sonarjs/pseudo-random -- non-security id; CSPRNG paths above are preferred
     return fillUuidTemplate(() => Math.trunc(Math.random() * 16));
   }
 

@@ -7,7 +7,7 @@ export default defineConfig({
   },
   clean: true,
   dts: {
-    emitDtsOnly: true,
+    dtsOnly: true,
     sourcemap: true,
   },
   platform: 'neutral',
