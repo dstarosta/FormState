@@ -2796,7 +2796,10 @@ export declare const formDataDecode: (nameValuePairs: URLSearchParams | string |
 export declare const submitForm: (form?: HTMLFormElement | null, submitter?: HTMLElement | null) => void;
 /**
  * A component to put inside a form element that has a function called from the `action` attribute
- * to avoid versions React 19.3+ from resetting the form after submitting the data.
+ * to stop React from resetting the form after the action completes.
+ *
+ * Place it before the form's other children, so that they can still reset the form from their own
+ * layout effects once the action has completed.
  */
 export declare function FormResetBlocker({ formRef }: FormResetBlockerProps): import("react").JSX.Element | null;
 /**

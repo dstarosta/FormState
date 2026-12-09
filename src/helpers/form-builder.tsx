@@ -254,8 +254,8 @@ export const createFormComponent = <T extends object>(
         onKeyDown={handleKeyDown}
         {...restProps}
       >
-        {children}
         <FormResetBlocker formRef={formRef} />
+        {children}
       </form>
     );
   }
